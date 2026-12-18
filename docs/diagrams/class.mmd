@@ -1,0 +1,94 @@
+classDiagram
+    %% Ingestion Pipeline Classes
+    class IngestionPipeline {
+        +run_ingestion(ingestor_id: str) None
+        +start() None
+    }
+    class Ingestor {
+        +fetch_full_data() Any
+        +fetch_new_data(since: Optional[datetime]) Any
+        +fetch_data_in_range(start: datetime, end: datetime) Any
+    }
+    class Preprocessor {
+        +preprocess(raw_data: Any) List[Dict[str, Any]]
+    }
+    class Embedder {
+        +embed(text: str) List[float]
+    }
+    class VectorStore {
+        +store_documents(documents: List[Dict[str, Any]]) None
+        +search(query_vector: List[float], num_results: int, filters: Dict[str, Any]) List[Dict[str, Any]]
+    }
+
+    %% Query Pipeline Classes
+    class Orchestrator {
+        +process_query(user_id: str, input: str, chat_id: Optional[str]) Dict[str, Any]
+        -get_rules(user_id: str) List[Dict[str, Any]]
+        -build_context(user_id: str) Dict[str, Any]
+    }
+    class Validator {
+        +validate(input: str, context: Dict[str, Any], rules: List[Dict[str, Any]]) bool
+    }
+    class PromptBuilder {
+        +build_prompt(input: str, documents: List[Dict[str, Any]], chat_history: List[Dict[str, Any]]) str
+    }
+    class Generator {
+        +generate(prompt: str) str
+    }
+    class ChatHistoryManager {
+        +create_chat(user_id: str) str
+        +add_message(chat_id: str, content: str, role: str, metadata: Optional[Dict[str, Any]]) str
+        +get_messages(chat_id: str, limit: Optional[int]) List[Dict[str, Any]]
+        +list_chats(user_id: str) List[Dict[str, Any]]
+        +generate_title(chat_id: str) Optional[str]
+        +rename_chat(chat_id: str, new_title: str) bool
+        +delete_chat(chat_id: str) bool
+        +export_chat(chat_id: str, format: str) Any
+    }
+
+    %% Shared Components
+    class Logger {
+        +debug(message: str, *args: Any) None
+        +info(message: str, *args: Any) None
+        +warning(message: str, *args: Any) None
+        +error(message: str, *args: Any) None
+        +critical(message: str, *args: Any) None
+    }
+    class ingestor_state {
+        +ingestor_id: TEXT
+        +last_timestamp: INTEGER
+        +additional_metadata: TEXT
+    }
+
+    %% Relationships
+    IngestionPipeline --> Ingestor : uses
+    IngestionPipeline --> Preprocessor : uses
+    IngestionPipeline --> Embedder : uses
+    IngestionPipeline --> VectorStore : uses
+    IngestionPipeline --> ingestor_state : manages state
+
+    Orchestrator --> Validator : uses
+    Orchestrator --> Embedder : uses
+    Orchestrator --> VectorStore : uses
+    Orchestrator --> PromptBuilder : uses
+    Orchestrator --> Generator : uses
+    Orchestrator --> ChatHistoryManager : uses
+
+    PromptBuilder --> ChatHistoryManager : uses history from
+
+    Logger <.. IngestionPipeline : logs
+    Logger <.. Orchestrator : logs
+    Logger <.. Ingestor : logs
+    Logger <.. Preprocessor : logs
+    Logger <.. Embedder : logs
+    Logger <.. VectorStore : logs
+    Logger <.. Validator : logs
+    Logger <.. PromptBuilder : logs
+    Logger <.. Generator : logs
+    Logger <.. ChatHistoryManager : logs
+
+    %% Comments
+    note for IngestionPipeline "Coordinates ingestion components and manages scheduling."
+    note for Orchestrator "Manages the query workflow from validation to response generation."
+    note for ingestor_state "Database table for tracking ingestion progress."
+    note for ChatHistoryManager "Manages persistent chat sessions and message history."
